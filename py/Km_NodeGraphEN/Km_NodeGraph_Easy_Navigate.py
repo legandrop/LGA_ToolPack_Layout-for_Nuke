@@ -248,56 +248,9 @@ class MainWindow(QWidget):
 
 
 
-class BookmarkButton(QLabel):
-    """Bookmark Button in main navigation window \n
-    nodeName : NodeName or set "empty" if it's not an assigned \n
-    index : order & position in bookmarks ==> values :  integer number(0,1,2,..) """
-    def __init__(self, bookmarkData,parrent,width=70,height=70):
-        super(BookmarkButton, self).__init__()
-        self.myParrent = parrent
-        self.index = bookmarkData["index"]
-        self.nodeName = bookmarkData["nodeName"]
-        self.bookmarkData = bookmarkData
-        
-        self.mainPosX = 0
-        self.mainPosY = 0
-        self.setAlignment(Qt.AlignCenter)
-        self.setMouseTracking(True)
-        #width , height = 70 , 70
-        self.setFixedWidth(width)
-        self.setFixedHeight(height)
-        self.setStyleSheet("""background:rgb(61, 64, 71); border-radius: 10px;
-                            color:white ; border:2px red ;""")
-        self.setText(bookmarkData["title"])
-        self.setWordWrap(True)
-        self.RemoveDefaultTextShadow()
+class BookmarkJumper(object):
+    """Salto a un marcador, sin interfaz: lo usan los atajos del menu y los botones del panel."""
 
-        font = QFont()
-        font.setFamily(u"Segoe UI")
-        font.setPointSize(11)
-        self.setFont(font)
-
-        # define bookmark shortcut and top menu
-        if self.nodeName != "empty" :
-            menu = nuke.menu("Nuke")
-            Km_NGJ = menu.addMenu("TPL")
-            if int(nuke.env ["NukeVersionMajor"]) < 13 :
-                Km_NGJ.addCommand("  Easy Navigate/Bookmarks/"+str(bookmarkData["title"].encode('utf-8')),lambda: self.JumpToNode(bookmarkData['nodeName'].encode('utf-8')),bookmarkData["shortcut"])
-            else :
-                Km_NGJ.addCommand("  Easy Navigate/Bookmarks/"+str(bookmarkData["title"]),lambda: self.JumpToNode(bookmarkData['nodeName']),bookmarkData["shortcut"])
-
-    def RemoveDefaultTextShadow(self):
-        """Get Rid of nuke pyside default style that apply shadow for texts"""  
-        self.setStyle(QStyleFactory.create('Windows'))
-
-    def enterEvent(self, event): 
-        self.setStyleSheet("""background:rgb(80, 80, 90); border-radius: 10px;
-                            color:white ;""")
-
-    def leaveEvent(self, event):  
-        self.setStyleSheet("""background:rgb(61, 64, 71); border-radius: 10px;
-                            color:white;""")
-      
     def JumpToTargetAndShakeNode(self,targetNodeName):
         self.settings = model.Settings().Load()
         zoomScale = float(self.settings["nodeGraphZoomScale"])
@@ -346,15 +299,72 @@ class BookmarkButton(QLabel):
             nuke.message("Node of this bookmark does NOT exists \n Delete this bookmark \n Node Name: "+targetNodeName)
             return False
             
-        if self.myParrent.settings["zoomEffect"] == "Enable":
+        settings = model.Settings().Load()
+        if settings["zoomEffect"] == "Enable":
             threading.Thread( target=self.JumpToTargetWithZoomEffect, args=(targetNodeName,)).start()
         else:
             self.JumpToTargetWithoutEffect(targetNodeName)
 
-        if self.myParrent.settings["shakeEffect"] == "Enable":
+        if settings["shakeEffect"] == "Enable":
             threading.Thread( target=self.JumpToTargetAndShakeNode, args=(targetNodeName,)).start()
 
 
+def RegisterBookmarkCommand(bookmarkData):
+    """Agrega el marcador al menu TPL con su atajo. El comando no guarda ninguna ventana."""
+    nodeName, title = bookmarkData["nodeName"], bookmarkData["title"]
+    if int(nuke.env["NukeVersionMajor"]) < 13:
+        nodeName, title = nodeName.encode('utf-8'), title.encode('utf-8')
+    nuke.menu("Nuke").addMenu("TPL").addCommand(
+        "  Easy Navigate/Bookmarks/" + str(title),
+        lambda: BookmarkJumper().JumpToNode(nodeName),
+        bookmarkData["shortcut"])
+
+
+class BookmarkButton(QLabel, BookmarkJumper):
+    """Bookmark Button in main navigation window \n
+    nodeName : NodeName or set "empty" if it's not an assigned \n
+    index : order & position in bookmarks ==> values :  integer number(0,1,2,..) """
+    def __init__(self, bookmarkData,parrent,width=70,height=70):
+        super(BookmarkButton, self).__init__()
+        self.myParrent = parrent
+        self.index = bookmarkData["index"]
+        self.nodeName = bookmarkData["nodeName"]
+        self.bookmarkData = bookmarkData
+        
+        self.mainPosX = 0
+        self.mainPosY = 0
+        self.setAlignment(Qt.AlignCenter)
+        self.setMouseTracking(True)
+        #width , height = 70 , 70
+        self.setFixedWidth(width)
+        self.setFixedHeight(height)
+        self.setStyleSheet("""background:rgb(61, 64, 71); border-radius: 10px;
+                            color:white ; border:2px red ;""")
+        self.setText(bookmarkData["title"])
+        self.setWordWrap(True)
+        self.RemoveDefaultTextShadow()
+
+        font = QFont()
+        font.setFamily(u"Segoe UI")
+        font.setPointSize(11)
+        self.setFont(font)
+
+        # define bookmark shortcut and top menu
+        if self.nodeName != "empty" :
+            RegisterBookmarkCommand(bookmarkData)
+
+    def RemoveDefaultTextShadow(self):
+        """Get Rid of nuke pyside default style that apply shadow for texts"""  
+        self.setStyle(QStyleFactory.create('Windows'))
+
+    def enterEvent(self, event): 
+        self.setStyleSheet("""background:rgb(80, 80, 90); border-radius: 10px;
+                            color:white ;""")
+
+    def leaveEvent(self, event):  
+        self.setStyleSheet("""background:rgb(61, 64, 71); border-radius: 10px;
+                            color:white;""")
+      
     def mousePressEvent(self, event):
         navigationEffect = "JumpAndShake"
         navigationEffect = "ZoomIn"
@@ -1189,13 +1199,20 @@ def Survive():
 
 
 def updateShortcuts():
-    """create an instance of main window to update bookmarks in top menu & shortcuts
-      (we define each bookmark shortcut in BookmarkButton Class) """
+    """Rehace los marcadores del menu TPL y sus atajos.
+
+    Corre en cada apertura de proyecto. No crea MainWindow: esa ventana quedaba descartada en
+    memoria y, al destruirla el recolector de Python, podia tirar a Nuke."""
     menu = nuke.menu("Nuke")
     if menu.findItem('TPL/  Easy Navigate') :
         tappmenu = menu.findItem('TPL/  Easy Navigate')
         tappmenu.removeItem('Bookmarks') # remove older shortcuts
-    MainWindow() # define shortcuts
+    allBookmarksData = model.Bookmarks.Load()
+    # mismo orden y mismo limite que la grilla del panel
+    for index in range(model.Bookmarks.getTotalBookmarksCount()):
+        for bookmarkData in allBookmarksData:
+            if int(bookmarkData["index"]) == index and bookmarkData["nodeName"] != "empty":
+                RegisterBookmarkCommand(bookmarkData)
 
 # add nuke callbacks
 nuke.addOnScriptLoad(updateShortcuts)
