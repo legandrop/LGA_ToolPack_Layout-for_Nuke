@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "product": "legandrop/LGA_ToolPack_Layout-for_Nuke",
+  "name": "LGA ToolPack-Layout",
+  "versions": [
+    {
+      "version": "2.63",
+      "items": [
+        {
+          "kind": "fixed",
+          "text": "Easy Navigate no longer leaves a hidden window behind every time you open a script, which could crash Nuke."
+        },
+        {
+          "kind": "fixed",
+          "text": "Add Dots after no longer adds dots to a node left selected inside a gizmo when nothing is selected in the Node Graph."
+        },
+        {
+          "kind": "fixed",
+          "text": "StickyNote, Label Nodes, AutoStamps and Toggle Zoom no longer risk crashing Nuke when they look for the Node Graph."
+        },
+        {
+          "kind": "improved",
+          "text": "Enable Tools has a new look: larger text, rounded checkboxes, a clickable config path that opens your default file manager, and a window that opens at the height it needs."
+        },
+        {
+          "kind": "improved",
+          "text": "Script Checker and AutoStamps dialogs have a unified look, with the action button highlighted, and Script Checker no longer hides its last rows."
+        },
+        {
+          "kind": "fixed",
+          "text": "AutoStamps' \"Apply & Stop\" button shows its full name."
+        },
+        {
+          "kind": "improved",
+          "text": "The StickyNote and Label Nodes editors, the backdrop name dialog, the numpad panel and the pack's message dialogs share the same dark look."
+        }
+      ],
+      "date": "2026-12-28"
+    }
+  ]
+}
